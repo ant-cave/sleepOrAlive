@@ -2,7 +2,6 @@
   {
     "uuid": "249b15ba-ab7f-48dd-bbdf-3ec90f3d8f98",
     "name": "test_service",
-    "status": false,
     "on_start": "",
     "on_stop": "",
     "command_type": "bash"
@@ -10,7 +9,6 @@
   {
     "uuid": "6f725f10-e364-40d0-b99a-39f117037a64",
     "name": "my_service",
-    "status": false,
     "on_start": "echo [START] 服务 {name} 上线了！时间：{time}",
     "on_stop": "echo [STOP] 服务 {name} 下线了！时间：{time}",
     "command_type": "bash"
@@ -18,7 +16,6 @@
   {
     "uuid": "d49a0be2-44b0-4f0c-9cc4-0d073aca58b9",
     "name": "python_service",
-    "status": true,
     "on_start": "print(f'Python 服务 {name} 上线了！UUID: {uuid}')",
     "on_stop": "print(f'Python 服务 {name} 下线了！时间: {time}')",
     "command_type": "python"
@@ -26,17 +23,15 @@
   {
     "uuid": "7836b039-e835-49ce-a441-e07f9cb1b0c3",
     "name": "bash_service",
-    "status": true,
     "on_start": "echo Bash服务 {name} 上线了！",
     "on_stop": "echo Bash服务 {name} 下线了！",
     "command_type": "bash"
   },
   {
-    "uuid": "fe51bc6d-0c74-42bf-937f-c86fdde87ebe",
-    "name": "python_test_service",
-    "status": false,
-    "on_start": "print(f'Python服务上线了！')",
-    "on_stop": "print(f'Python服务下线了！')",
+    "uuid": "fb878dc2-5fde-43bc-acc7-24b2473c6957",
+    "name": "da",
+    "on_start": "print('hello')",
+    "on_stop": "print('bye')",
     "command_type": "python"
   }
 ]

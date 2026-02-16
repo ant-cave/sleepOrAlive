@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .service-card {
+            transition: all 0.3s ease;
+        }
+        .service-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-online {
+            background-color: #10b981;
+        }
+        .status-offline {
+            background-color: #ef4444;
+        }
+        .command-type-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="text-center mb-4">{{ title }}</h1>
+                <div class="d-flex justify-content-between align-items-center">
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addServiceModal">
+                        <i class="bi bi-plus-lg"></i> 添加服务
+                    </button>
+                    <a href="/docs" class="btn btn-outline-secondary" target="_blank">
+                        <i class="bi bi-code-square"></i> API 文档
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" id="services-container">
+            {% for service in services %}
+            <div class="col-md-4 mb-4">
+                <div class="card service-card">
+                    <div class="card-header">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <span class="status-indicator {% if service.status %}status-online{% else %}status-offline{% endif %}"></span>
+                                {{ service.name }}
+                            </h5>
+                            <span class="badge {% if service.command_type == 'bash' %}bg-secondary{% else %}bg-info{% endif %} command-type-badge">
+                                {{ service.command_type }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="small text-muted mb-2">UUID: {{ service.uuid[:8] }}...</div>
+                        
+                        {% if service.on_start %}
+                        <div class="small mb-2">
+                            <strong>启动命令:</strong>
+                            <div class="bg-light p-2 rounded text-xs">{{ service.on_start }}</div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if service.on_stop %}
+                        <div class="small mb-3">
+                            <strong>停止命令:</strong>
+                            <div class="bg-light p-2 rounded text-xs">{{ service.on_stop }}</div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="d-flex gap-2">
+                            {% if not service.status %}
+                            <button class="btn btn-success btn-sm" onclick="startService('{{ service.name }}')">
+                                启动
+                            </button>
+                            {% else %}
+                            <button class="btn btn-danger btn-sm" onclick="stopService('{{ service.name }}')">
+                                停止
+                            </button>
+                            {% endif %}
+                            <button class="btn btn-warning btn-sm" onclick="removeService('{{ service.name }}')">
+                                删除
+                            </button>
+                            <button class="btn btn-outline-info btn-sm" onclick="viewService('{{ service.name }}')">
+                                查看
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 添加服务模态框 -->
+    <div class="modal fade" id="addServiceModal" tabindex="-1" aria-labelledby="addServiceModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addServiceModalLabel">添加服务</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addServiceForm">
+                        <div class="mb-3">
+                            <label for="serviceName" class="form-label">服务名称 *</label>
+                            <input type="text" class="form-control" id="serviceName" name="name" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="serviceUUID" class="form-label">UUID（可选）</label>
+                            <input type="text" class="form-control" id="serviceUUID" name="uuid">
+                        </div>
+                        <div class="mb-3">
+                            <label for="onStart" class="form-label">启动命令（可选）</label>
+                            <textarea class="form-control" id="onStart" name="on_start" rows="2"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="onStop" class="form-label">停止命令（可选）</label>
+                            <textarea class="form-control" id="onStop" name="on_stop" rows="2"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="commandType" class="form-label">命令类型</label>
+                            <select class="form-select" id="commandType" name="command_type">
+                                <option value="bash">bash</option>
+                                <option value="python">python</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="addService()">确认添加</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 查看服务模态框 -->
+    <div class="modal fade" id="viewServiceModal" tabindex="-1" aria-labelledby="viewServiceModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="viewServiceModalLabel">服务详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="serviceDetails">
+                    <!-- 动态填充 -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        // 刷新服务列表
+        async function refreshServices() {
+            try {
+                const response = await axios.post('/api/list/');
+                const services = response.data;
+                
+                const container = document.getElementById('services-container');
+                container.innerHTML = '';
+                
+                services.forEach(service => {
+                    const card = `
+                    <div class="col-md-4 mb-4">
+                        <div class="card service-card">
+                            <div class="card-header">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h5 class="card-title mb-0">
+                                        <span class="status-indicator ${service.status ? 'status-online' : 'status-offline'}"></span>
+                                        ${service.name}
+                                    </h5>
+                                    <span class="badge ${service.command_type == 'bash' ? 'bg-secondary' : 'bg-info'} command-type-badge">
+                                        ${service.command_type}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="small text-muted mb-2">UUID: ${service.uuid.substring(0, 8)}...</div>
+                                ${service.on_start ? `<div class="small mb-2"><strong>启动命令:</strong><div class="bg-light p-2 rounded text-xs">${service.on_start}</div></div>` : ''}
+                                ${service.on_stop ? `<div class="small mb-3"><strong>停止命令:</strong><div class="bg-light p-2 rounded text-xs">${service.on_stop}</div></div>` : ''}
+                                <div class="d-flex gap-2">
+                                    ${!service.status ? `<button class="btn btn-success btn-sm" onclick="startService('${service.name}')">启动</button>` : `<button class="btn btn-danger btn-sm" onclick="stopService('${service.name}')">停止</button>`}
+                                    <button class="btn btn-warning btn-sm" onclick="removeService('${service.name}')">删除</button>
+                                    <button class="btn btn-outline-info btn-sm" onclick="viewService('${service.name}')">查看</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    `;
+                    container.innerHTML += card;
+                });
+            } catch (error) {
+                console.error('刷新服务列表失败:', error);
+            }
+        }
+
+        // 启动服务
+        async function startService(identifier) {
+            try {
+                const response = await axios.post('/api/start/', {
+                    identifier: identifier,
+                    true: true
+                });
+                if (response.data) {
+                    refreshServices();
+                    showToast('服务启动成功！');
+                } else {
+                    showToast('服务启动失败', 'danger');
+                }
+            } catch (error) {
+                console.error('启动服务失败:', error);
+                showToast('启动服务失败', 'danger');
+            }
+        }
+
+        // 停止服务
+        async function stopService(identifier) {
+            try {
+                const response = await axios.post('/api/stop/', {
+                    identifier: identifier,
+                    true: true
+                });
+                if (response.data) {
+                    refreshServices();
+                    showToast('服务停止成功！');
+                } else {
+                    showToast('服务停止失败', 'danger');
+                }
+            } catch (error) {
+                console.error('停止服务失败:', error);
+                showToast('停止服务失败', 'danger');
+            }
+        }
+
+        // 删除服务
+        async function removeService(identifier) {
+            if (!confirm('确定要删除这个服务吗？')) return;
+            
+            try {
+                const response = await axios.post('/api/remove/', {
+                    identifier: identifier
+                });
+                if (response.data) {
+                    refreshServices();
+                    showToast('服务删除成功！');
+                } else {
+                    showToast('服务删除失败', 'danger');
+                }
+            } catch (error) {
+                console.error('删除服务失败:', error);
+                showToast('删除服务失败', 'danger');
+            }
+        }
+
+        // 查看服务详情
+        async function viewService(identifier) {
+            try {
+                const response = await axios.post('/api/query/', {
+                    identifier: identifier
+                });
+                const service = response.data;
+                
+                if (service) {
+                    const details = `
+                    <div class="mb-3">
+                        <strong>服务名称:</strong> ${service.name}
+                    </div>
+                    <div class="mb-3">
+                        <strong>UUID:</strong> ${service.uuid}
+                    </div>
+                    <div class="mb-3">
+                        <strong>状态:</strong> <span class="${service.status ? 'text-success' : 'text-danger'}">${service.status ? '在线' : '离线'}</span>
+                    </div>
+                    <div class="mb-3">
+                        <strong>命令类型:</strong> ${service.command_type}
+                    </div>
+                    <div class="mb-3">
+                        <strong>启动命令:</strong>
+                        <div class="bg-light p-2 rounded">${service.on_start || '无'}</div>
+                    </div>
+                    <div class="mb-3">
+                        <strong>停止命令:</strong>
+                        <div class="bg-light p-2 rounded">${service.on_stop || '无'}</div>
+                    </div>
+                    `;
+                    document.getElementById('serviceDetails').innerHTML = details;
+                    const modal = new bootstrap.Modal(document.getElementById('viewServiceModal'));
+                    modal.show();
+                }
+            } catch (error) {
+                console.error('查看服务详情失败:', error);
+            }
+        }
+
+        // 添加服务
+        async function addService() {
+            const form = document.getElementById('addServiceForm');
+            const formData = new FormData(form);
+            
+            const serviceData = {
+                name: formData.get('name'),
+                uuid: formData.get('uuid') || undefined,
+                on_start: formData.get('on_start'),
+                on_stop: formData.get('on_stop'),
+                command_type: formData.get('command_type')
+            };
+            
+            try {
+                const response = await axios.post('/api/new/', serviceData);
+                if (response.data) {
+                    form.reset();
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addServiceModal'));
+                    modal.hide();
+                    refreshServices();
+                    showToast('服务添加成功！');
+                } else {
+                    showToast('服务添加失败', 'danger');
+                }
+            } catch (error) {
+                console.error('添加服务失败:', error);
+                showToast('添加服务失败', 'danger');
+            }
+        }
+
+        // 显示通知
+        function showToast(message, type = 'success') {
+            const toastContainer = document.createElement('div');
+            toastContainer.className = 'position-fixed top-3 right-3 z-50';
+            toastContainer.innerHTML = `
+            <div class="toast show bg-${type === 'success' ? 'success' : 'danger'} text-white">
+                <div class="toast-body">
+                    ${message}
+                </div>
+            </div>
+            `;
+            document.body.appendChild(toastContainer);
+            
+            setTimeout(() => {
+                toastContainer.remove();
+            }, 3000);
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 已经通过模板渲染，不需要额外刷新
+        });
+    </script>
+</body>
+</html>
