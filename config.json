@@ -1,0 +1,4 @@
+{
+  "on_all_start": "echo 全部服务已上线",
+  "on_all_stop": "echo 全部服务已下线"
+}
